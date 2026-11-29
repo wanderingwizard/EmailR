@@ -155,7 +155,8 @@ tailwind.config = {
           <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 9l-5-5m0 0L7 9m5-5v12" /></svg><span>Restore Backup</span>
           <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
         </label>
-        <button id="resetSampleBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-500/30 font-medium transition cursor-pointer">Reset Sample Data</button>
+        <button id="resetSampleBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 border border-amber-500/30 font-medium transition cursor-pointer">Load Sample Data</button>
+        <button id="clearDataBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-500/30 font-medium transition cursor-pointer">Clear All Data</button>
       </div>
     </div>
   </section>
@@ -608,15 +609,9 @@ async function loadState() {
     try {
       const { data, error } = await sb.from('contractors').select('*');
       if (error) throw error;
-      if (data && data.length) {
-        state.contractors = data.map(fromDb);
-        setSyncPill('synced');
-      } else {
-        state.contractors = createSampleData();
-        await sb.from('contractors').upsert(state.contractors.map(toDb), { onConflict: 'id' });
-        setSyncPill('synced');
-        showToast('Seeded starter data into your Supabase table.', 'success');
-      }
+      // Load whatever is there. If empty, it stays empty!
+      state.contractors = data ? data.map(fromDb) : [];
+      setSyncPill('synced');
       saveCache();
       attachRealtime();
       return;
@@ -638,6 +633,8 @@ async function loadState() {
       }
     }
   } catch (e) { console.error(e); }
+  
+  // Only show sample data if there is NO cache and NO Supabase connection
   state.contractors = createSampleData();
   saveCache();
   setSyncPill('local');
@@ -914,6 +911,19 @@ function toggleGroupCollapse(groupId) {
 function setAllGroupsCollapsed(collapsed) {
   CATEGORY_GROUPS.forEach(g => state.collapsedGroups[g.id] = collapsed);
   saveCache(); renderPipeline();
+}
+
+async function clearAllData() {
+  if (!confirm('Are you sure you want to delete ALL contractors? This will also wipe your Supabase table clean.')) return;
+  state.contractors = [];
+  if (sb) {
+    try {
+      await sb.from('contractors').delete().neq('id', 'dummy_never_matches');
+    } catch (e) { console.error(e); }
+  }
+  saveCache();
+  renderAll();
+  showToast('All data cleared.', 'success');
 }
 
 /* ---------------- Rendering ---------------- */
@@ -1467,16 +1477,18 @@ function bindEvents() {
   addEvt('resetSampleBtn', 'click', e => {
     const btn = e.currentTarget; const now = Date.now();
     if (!state.resetArmedAt || now - state.resetArmedAt > 4000) {
-      state.resetArmedAt = now; btn.textContent = 'Click Again to Reset';
-      showToast('Click again within 4 seconds to reset to sample data.', 'warning');
-      setTimeout(() => { if (Date.now() - state.resetArmedAt >= 3900) { state.resetArmedAt = 0; btn.textContent = 'Reset Sample Data'; } }, 4000);
+      state.resetArmedAt = now; btn.textContent = 'Click Again to Load Sample';
+      showToast('Click again within 4 seconds to load sample data.', 'warning');
+      setTimeout(() => { if (Date.now() - state.resetArmedAt >= 3900) { state.resetArmedAt = 0; btn.textContent = 'Load Sample Data'; } }, 4000);
       return;
     }
-    state.resetArmedAt = 0; btn.textContent = 'Reset Sample Data';
+    state.resetArmedAt = 0; btn.textContent = 'Load Sample Data';
     state.contractors = createSampleData();
     saveState(); renderAll();
-    showToast('Pipeline reset to sample data.', 'info');
+    showToast('Sample data loaded into pipeline.', 'info');
   });
+
+  addEvt('clearDataBtn', 'click', clearAllData);
 
   addEvt('openGuideBtn', 'click', () => openModal('guideModal'));
 
