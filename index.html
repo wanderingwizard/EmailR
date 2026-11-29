@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>VDC Outreach Command Center</title>
 <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -358,9 +359,7 @@ tailwind.config = {
   </div>
 </div>
 
-<script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-
+<script>
 /* ---------------- Config ---------------- */
 const CFG_KEY = 'vdc_cfg_v2';
 const CACHE_KEY = 'vdc_pipeline_cache_v2';
@@ -376,7 +375,7 @@ function loadCfg() { try { Object.assign(CFG, JSON.parse(localStorage.getItem(CF
 function saveCfg() { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }
 function initSb() {
   if (CFG.sbUrl && CFG.sbAnon) {
-    try { sb = createClient(CFG.sbUrl, CFG.sbAnon); return true; } catch (e) { console.error(e); }
+    try { sb = window.supabase.createClient(CFG.sbUrl, CFG.sbAnon); return true; } catch (e) { console.error(e); }
   }
   sb = null; return false;
 }
@@ -1482,7 +1481,7 @@ function bindEvents() {
     const key = document.getElementById('cfgSbAnon').value.trim();
     if (!url || !key) { showToast('Enter both URL and anon key.', 'warning'); return; }
     try {
-      const test = createClient(url, key);
+      const test = window.supabase.createClient(url, key);
       const { error } = await test.from('contractors').select('id').limit(1);
       if (error) throw error;
       showToast('Connection OK — contractors table reachable.', 'success');
